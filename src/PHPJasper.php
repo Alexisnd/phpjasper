@@ -30,6 +30,15 @@ use function is_dir;
 class PHPJasper
 {
     /**
+     * Versión mínima de Java requerida
+     */
+    public const MIN_JAVA_VERSION = 17;
+
+    /**
+     * Versión de JasperReports incluida
+     */
+    public const JASPER_REPORTS_VERSION = '7.0.2';
+    /**
      * @var string
      */
     protected $command;
@@ -65,7 +74,8 @@ class PHPJasper
         'html',
         'xhtml',
         'xml',
-        'jrprint'
+        'jrprint',
+        'text'
     ];
 
     /**
@@ -76,6 +86,54 @@ class PHPJasper
         $this->executable = 'jasperstarter';
         $this->pathExecutable = $pathExecutable ?? __DIR__ . '/../bin/jasperstarter/bin';
         $this->windows = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' ? true : false;
+    }
+
+    /**
+     * Verifica que Java 17+ esté disponible
+     *
+     * @return array{version: int, full: string}
+     * @throws Exception\InvalidJavaVersion
+     */
+    public function validateJavaVersion(): array
+    {
+        $output = [];
+        $returnVar = 0;
+        exec('java -version 2>&1', $output, $returnVar);
+
+        if ($returnVar !== 0 || empty($output)) {
+            throw new Exception\InvalidJavaVersion('Java is not installed or not accessible');
+        }
+
+        $version = 0;
+        $fullVersion = $output[0] ?? '';
+
+        if (preg_match('/version "(\d+)/', $fullVersion, $matches)) {
+            $version = (int) $matches[1];
+        }
+
+        if ($version < self::MIN_JAVA_VERSION) {
+            throw new Exception\InvalidJavaVersion(
+                sprintf('JasperReports 7 requires Java %d+. Found: %d', self::MIN_JAVA_VERSION, $version)
+            );
+        }
+
+        return ['version' => $version, 'full' => $fullVersion];
+    }
+
+    /**
+     * Obtiene información de la versión de JasperStarter
+     *
+     * @return string
+     */
+    public function getVersion(): string
+    {
+        $output = [];
+        $currentDir = getcwd();
+        chdir($this->pathExecutable);
+        exec($this->checkServer() . ' -V 2>&1', $output);
+        chdir($currentDir);
+
+        return implode("\n", $output);
     }
 
     /**
